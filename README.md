@@ -1,15 +1,11 @@
 # app-delivery-framework
 
-端到端的 App / 工具 / 游戏总开发框架 Skill，独立于具体业务仓库维护。
+端到端的 App / 工具 / 游戏总开发框架 Skill，只保留真实用得上的核心步骤，独立于具体业务仓库维护。
 
-## 依赖关系（外部引入，不复制源码）
-- **工程协作与代码盲审底座**：`1412SamZ/jacobin`（`scope` / `acceptance` / `defect` + `codex_reviewer.sh`）
-- **美术与视觉盲审 Skill**：`art-review-skill`（`art-rubric.md` + `review-visual-codex.sh`）
+## 核心内容
+- `SKILL.md`：P0 → P4 交付流程（需求对齐、资产探索、最小闭环、四重门禁 `G1 → CAP → RV → CR`、分离提交与三层证据）。
+- `references/task-brief-template.md`：P0 任务简报模板。
 
-## 目录
-- `SKILL.md`：P0 → P4 总流程与四重硬门禁编排。
-- `references/task-brief-template.md`：P0 需求简报模板。
-
-## 原则
-- 业务仓只留业务代码、资产与平台专用 `CAP` 适配器；本 Skill、`jacobin`、`art-review-skill` 各自独立版本化与提交。
-- 对上游底座的能力缺口通过提 Issue 反馈，不强行在业务仓里耦合魔改。
+## 配套独立 Skill（可选按需调用）
+- 看图盲审与审美尺子：`art-review-skill`
+- 跨模型代码盲审（`RV`）：任意只读跨模型 CLI 审查器（如 Codex CLI）

@@ -1,61 +1,87 @@
 ---
 name: app-delivery-framework
-description: 自包含的端到端 App / 小工具 / 游戏总开发框架 Skill：融合范围澄清、可行性预检、三层验收、Bug 复现预算与根因审计、多 Agent 写入隔离与盲审交接，以及「P0 对齐 → P1 设计探索 → P2 最小闭环与固定快照 → P3 硬门禁（G1 → CAP → RV → CR）→ P4 分离提交与真机收口」。视觉评测可搭配 `art-review-skill`。
+description: 自包含的端到端 App / 小工具 / 游戏总开发框架 Skill：融合范围澄清、可行性预检、三层验收、Bug 复现预算与根因审计、多 Agent 写入隔离与盲审交接，自带通用拼图/像素差异门禁脚本与跨模型代码盲审脚本，编排「P0 对齐 → P1 探索精修 → P2 最小闭环 → P3 四重硬门禁（G1 → CAP → RV → CR）→ P4 分离提交与真机收口」。视觉评测可搭配 `art-review-skill`。
 ---
 
 # App Delivery Framework（总 App 开发框架 Skill）
 
-一套自包含的交付主干：把需求不跑偏、Bug 不瞎修、多 Agent 不打架、验收不作弊、业务与 Skill 不混仓，收进同一套可直接执行的流程。
+一套自包含的交付主干：把需求不跑偏、Bug 不瞎修、多 Agent 不打架、验收不作弊、业务与 Skill 不混仓，收进同一套可直接执行的流程与轻量脚本。
+
+## 完整工作框架图（标明 人 / AI / 脚本 与返工回路）
+
+```mermaid
+flowchart TD
+    H0["[人] 提出需求 / 报 Bug"] --> P0["[AI] P0 对齐需求与验收契约\n(目标 / MUST_KEEP / NON_GOALS / 不变量 / 预检)"]
+    P0 --> H1{"[人] 高影响语义确认\n(默认规则 / 发布边界)"}
+    H1 -- "有歧义" --> P0
+    H1 -- "确认" --> P1["[AI/工具] P1 设计与资产\n(开源复用 OR 1张试能力→候选→精修≤2轮)"]
+    P1 --> H2{"[人] 选定方向/草稿定稿\n(参考锚点默认不带)"}
+    H2 -- "不满意" --> P1
+    H2 -- "定稿" --> P2["[AI Worker] P2 最小闭环开发\n(手术刀修改 + 独立确定性 fixture + 构造校验)"]
+
+    P2 --> G1["[脚本 · 0 Token] G1 确定性门禁\n(构建 / 单测 / 资产断言 / 隐私扫描)"]
+    G1 -- "FAIL" --> P2
+
+    G1 -- "PASS" --> CAP["[脚本 · 0 Token] CAP 逐态截图矩阵\n(自动安装 + 闪屏重试 + scripts/compose-matrix.py 判空与像素差异)"]
+    CAP -- "FAIL / 空白 / 未变化" --> P2
+
+    CAP -- "PASS" --> RV["[AI 异构只读] RV 跨模型代码盲审\n(scripts/review-code-codex.sh · 仅看要求+diff+G1)"]
+    RV -- "Blocking (打回≤2次)" --> P2
+    RV -- "第3轮仍未清" --> H3["[人] 仲裁止损 / 记备注"]
+
+    RV -- "APPROVE" --> CR["[AI 异构只读] CR 跨模型看图盲审\n(art-review-skill · 上3问下4检 · 2秒止损)"]
+    CR -- "FAIL (最多精修2轮)" --> P2
+
+    CR -- "PASS" --> P4["[脚本+AI] P4 分离提交与推真机\n(仅 commit 业务仓 · 三层证据对照表)"]
+    H3 --> P4
+    P4 --> H4["[人] 真机验收 (user_verified)\n(分辨率 / 配色 / 手感 / 续航)"]
+```
+
+> 图例：`[人]` 只在方向、语义与真机体验拍板；`[脚本]` 负责确定性验证与防作弊（0 Token）；`[AI Worker]` 写代码与改图；`[AI 异构只读]` 只挑刺不改代码。
 
 ## 路由（先选轻重）
 - **Fast Path（单人 / 0→1 / 小而可逆 / 非 Bug / 无密钥或外部发布）**：填一页 [P0 简报](references/task-brief-template.md) → 最多 1 轮（≤3 个阻塞问）→ 直接实现 → 分层验收。**仍不可跳过**：可行性预检、方法偏差记录、三层证据分层。
 - **标准需求**：`P0 → P1 → P2 → P3 → P4`。
 - **Bug / 回归 / 偶现**：`P0` 定影响范围 → 读 [缺陷与多 Agent 规范](references/defect-and-coordination.md#1-bug--回归--偶现硬规则)（先冻复现预算与停止线，未复现不得称已修）→ 修复 → 直接验证 + 回归 + 新问题护栏。
 
-## 总流程一览（P0 → P4）
+## 各阶段关键护栏
 
-```text
-P0 对齐需求（范围 / 可行性预检 / 不变量与反例 / 默认行为 / 三层验收口径）
-  → P1 设计与资产（开源复用 or 探索→选型→精修；默认不带参考锚点）
-  → P2 最小闭环开发（手术刀修改 + 独立确定性调试 fixture）
-  → P3 硬门禁：G1（编译/单测）→ CAP（逐态截图 + 像素差异断言）→ RV（跨模型盲审）→ CR（看图盲审）
-  → P4 分离提交与真机收口（只提交业务仓 → 推真机 → 对照验收表汇报）
-```
-
-## P0 · 对齐需求与验收契约（防跑偏）
+### P0 · 对齐需求与验收契约
 - 使用 [references/task-brief-template.md](references/task-brief-template.md) 写清：`目标原文` / `MUST_KEEP` / `NON_GOALS` / `关键开关与默认规则` / `不变量与反例` / `参考锚点（默认留空）` / `必跑门禁`。
-- **可行性前置检查**：涉及平台/硬件/外部服务/许可证时先查工具链、权限、依赖、许可证（标 `available / blocked / unknown`）。
+- **可行性前置检查**：涉及平台/硬件/外部服务/许可证时先核查工具链、权限、依赖与许可证（`available / blocked / unknown`）。
 - **方法偏差记录**：偏离用户点名方案时，写清 `指定 → 实际 → 原因 → 是否改变验收`，不得偷换。
-- **事实与假设标清楚**：所有数字与判断显式标注 `confirmed / proposed / assumed / unknown / not_applicable`；遇到“稳定/快/好用”先拆成可测口径，缺基线/分母记 `unknown`（不是 `0`）。
-- 高影响语义（数据归属、匹配优先级、默认开关、是否进公开仓 Release）先用 3 行复述给用户确认，**未确认不动手**。
+- **事实与假设标清楚**：显式标 `confirmed / proposed / assumed / unknown / not_applicable`；缺基线/分母记 `unknown`（不是 `0`）。
 
-## P1 · 设计与资产
+### P1 · 设计与资产
 - 两条路线选一：① 复用合规开源资产（保留原 License）；② AI 生图/草稿探索（先 1 张试能力 → 再出候选选型 → 最多精修 2 轮）。
 - **参考锚点默认不带**：只有用户本次明确指定参考图才传入。
 - 涉及像素画或 UI 美术时，洗图与审美验收交给独立 `art-review` Skill。
 
-## P2 · 开发、最小闭环与多 Agent 协作
-- 最简实现优先，手术刀式修改，不动无关代码；默认新增依赖为 `0`（例外须先说明原因、影响与回滚方式并获确认）。
+### P2 · 开发、最小闭环与多 Agent 协作
+- 最简实现优先，手术刀式修改，不动无关代码；默认新增依赖为 `0`（例外须说明原因、影响与回滚方式并获确认）。
 - **凡涉及 UI/状态验收，必须内置独立的确定性调试快照（fixture）**，并在该模式下关闭实时推送/网络竞态（防后台消息覆盖截图现场）。
 - 用强校验/构造器保护不变量（网格尺寸校验、类型隔离、空底包回退），不靠口头约定。
 - 需要拆多个 Agent 并行时，严格遵守 [references/defect-and-coordination.md](references/defect-and-coordination.md#2-多-agent-协作与交接边界)（默认单 Agent、写域互不重叠、盲审交接、25% 协调止损线）。
 
-## P3 · 四重硬门禁（顺序执行，修完必重跑受影响门禁）
+### P3 · 四重硬门禁（顺序执行，修完必重跑受影响门禁）
 1. **`G1` 确定性门禁（0 AI 成本）**：构建、单测、资产/契约硬断言、敏感信息检查。**编不过直接停，不烧盲审 Token。**
 2. **`CAP` 逐态截图矩阵（0 AI 成本）**：
-   - 自动探测设备/模拟器并安装；只清理本脚本已知输出文件（禁 `rm -f *.png`）；
-   - 启动前预检依赖与必需资产（按 ID 查索引，不写死数组下标）；
-   - 低字节/白屏/闪屏自动重试；
-   - **像素级差异断言**：确认不同状态/滚动前后/切换角色图确实不同，防止 fixture 或交互静默失效。
+   - 项目自备平台抓图脚本（自动探测设备、仅删本脚本已知文件、预检依赖与必需资产、按 ID 查索引、闪屏自动重试）；
+   - 后半段直接调用自带通用工具 **[scripts/compose-matrix.py](scripts/compose-matrix.py)** 完成判空、两两像素差异断言与带标题网格拼图：
+     ```bash
+     python3 scripts/compose-matrix.py --spec ui-matrix-spec.json
+     ```
 3. **`RV` 跨模型只读代码盲审**：
-   - 用与作者不同的模型只读审查；**只传「要求/卡片 + `git diff` + `G1` 输出」，绝不传作者自白或思考过程**；
-   - Worker 改代码，Reviewer 不改代码；区分真实阻断缺陷（Blocking）与假设性建议（Follow-up）；
-   - **硬上限 3 轮**（最多打回 2 次），止损后把未改备注诚实列出，不无限空转。
-4. **`CR` 跨模型看图盲审（接入 `art-review` Skill）**：
+   - 直接调用自带脚本 **[scripts/review-code-codex.sh](scripts/review-code-codex.sh)**（支持 `--base-ref HEAD --include-untracked` 或 `--diff-file`，区分 `Blocking` 与 `Follow-up`，支持 `--round` / `--prev-findings-file`）：
+     ```bash
+     ./scripts/review-code-codex.sh --title "<标题>" --base-ref HEAD --include-untracked --g1-file g1.txt
+     ```
+   - Worker 改代码，Reviewer 不改代码；**硬上限 3 轮**（最多打回 2 次），止损后把未改备注诚实列出。
+4. **`CR` 跨模型看图盲审（接入 `art-review-skill`）**：
    - 传截图矩阵 + `MUST_KEEP`，严格校验末行 `VERDICT: PASS|FAIL`；
    - 遵守目标设备 `1:1` 两秒止损线、最多 3 条修改单、同一底稿最多精修 2 轮。
 
-## P4 · 三层验收、分离提交与真机收口
+### P4 · 三层验收、分离提交与真机收口
 - **三层证据门槛（`overall` 取最低层，严禁拿低层或代理指标冒充高层 `passed`）**：
   - `artifact_verified`：源码、单测、构建或静态契约已验证；
   - `runtime_verified`：目标设备/模拟器、真实部署或集成链路已运行；
@@ -65,6 +91,8 @@ P0 对齐需求（范围 / 可行性预检 / 不变量与反例 / 默认行为 /
 - **收尾对照表**：`规则 | 实测值与单位 | 条件与样本 | 证据位置 | pass/fail/unverified | 剩余不确定与最便宜下一步`。
 - 推真机确认真实分辨率、配色与交互手感；**未经明确指令不自动 `git push` 或自动 merge**。
 
-## 配套参考
+## 配套资产
 - [references/task-brief-template.md](references/task-brief-template.md)：P0 任务简报与不变量模板。
 - [references/defect-and-coordination.md](references/defect-and-coordination.md)：Bug 复现预算/根因审计 + 多 Agent 协作与交接边界。
+- [scripts/compose-matrix.py](scripts/compose-matrix.py)：通用 UI 截图矩阵拼图 + 判空 + 像素差异断言脚本。
+- [scripts/review-code-codex.sh](scripts/review-code-codex.sh)：通用跨模型只读代码盲审脚本（含未提交/新增文件支持与 Blocking/Follow-up 分级）。

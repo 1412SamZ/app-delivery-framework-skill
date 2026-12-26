@@ -81,13 +81,17 @@ flowchart TD
    - 传截图矩阵 + `MUST_KEEP`，严格校验末行 `VERDICT: PASS|FAIL`；
    - 遵守目标设备 `1:1` 两秒止损线、最多 3 条修改单、同一底稿最多精修 2 轮。
 
-### P4 · 三层验收、分离提交与真机收口
+### P4 · 三层验收、分离提交、可选 PR 自动化与真机收口
 - **三层证据门槛（`overall` 取最低层，严禁拿低层或代理指标冒充高层 `passed`）**：
   - `artifact_verified`：源码、单测、构建或静态契约已验证；
   - `runtime_verified`：目标设备/模拟器、真实部署或集成链路已运行；
   - `user_verified`：用户在约定场景完成核心任务确认。
 - **问题归属分流**：业务代码/UI/配置缺陷 → 只进业务仓；流程/规则/门禁缺口 → 只进对应 Skill 仓；归属不清先最小取证，仍不清标 `blocked`。
 - **仓分离提交红线**：业务 commit 只 stage 产品代码、资源、工程和平台 `CAP` 脚本；严禁把 `AGENTS.md`、Skill 文件、个人 Team ID / UDID / 邮箱 / 密钥提交进业务仓（真机签名用构建参数覆盖，不污染工程文件）。
+- **可选 PR 自动化流水线（`pipeline/`）**：需要后台队列、多 Worker `git worktree` 并行、Issue 巡检自动提 Draft PR 或阈值复盘时，直接调用 [pipeline/orchestrator.py](pipeline/orchestrator.py)（详见 [pipeline/README.md](pipeline/README.md)）：
+  - `enqueue-gh <num>` / `run` / `run-batch --max-workers N`（SQLite 状态机 + 查重 + WIP 上限 + 最多打回 2 轮）；
+  - `poll-gh --repo <dir> --worktree-root <tmp> --label auto`（默认 dry-run，加 `--execute --open-draft-pr` 才自动开 Draft PR，**绝不自动 Merge**）；
+  - `retro-check --sync-pr-states`（纯 SQL 门槛检查，达标才唤醒复盘）。
 - **收尾对照表**：`规则 | 实测值与单位 | 条件与样本 | 证据位置 | pass/fail/unverified | 剩余不确定与最便宜下一步`。
 - 推真机确认真实分辨率、配色与交互手感；**未经明确指令不自动 `git push` 或自动 merge**。
 
@@ -96,3 +100,5 @@ flowchart TD
 - [references/defect-and-coordination.md](references/defect-and-coordination.md)：Bug 复现预算/根因审计 + 多 Agent 协作与交接边界。
 - [scripts/compose-matrix.py](scripts/compose-matrix.py)：通用 UI 截图矩阵拼图 + 判空 + 像素差异断言脚本。
 - [scripts/review-code-codex.sh](scripts/review-code-codex.sh)：通用跨模型只读代码盲审脚本（含未提交/新增文件支持与 Blocking/Follow-up 分级）。
+- [pipeline/](pipeline/README.md)：完整自动化流水线（SQLite 队列、`poll-gh`、Draft PR、`worktree` 并行、`retro-check`、多模型 wrappers）。
+- `skills/`（7 个核心手册）& `packs/`（`connectivity`、`android-automotive` 扩展包）& `scripts/check_skills.py`（核心 35KB 体积与护栏门禁）。

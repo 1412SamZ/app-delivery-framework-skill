@@ -97,7 +97,7 @@ EOF
   printf '\n## G1 Gate Output\n%s\n' "$G1_TEXT"
   printf '\n## Git Diff\n'
   cat "$TMP_DIFF"
-} | codex exec --ephemeral --color never -s read-only "${MODEL_ARGS[@]}" -o "$RAW_OUT" - >/dev/null 2>&1
+} | codex exec --ephemeral --color never -s read-only ${MODEL_ARGS[@]+"${MODEL_ARGS[@]}"} -o "$RAW_OUT" - >/dev/null 2>&1
 
 if [[ -n "$OUT_FILE" ]]; then
   mkdir -p "$(dirname "$OUT_FILE")"

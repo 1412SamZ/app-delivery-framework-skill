@@ -1,11 +1,12 @@
 # app-delivery-framework
 
-端到端的 App / 工具 / 游戏总开发框架 Skill，只保留真实用得上的核心步骤，独立于具体业务仓库维护。
+自包含的端到端 App / 工具 / 游戏总开发框架 Skill，独立于具体业务仓库维护。已将范围内最有用的交付约束（范围/可行性预检、三层验收、Bug 复现预算与根因审计、多 Agent 写入隔离与盲审交接）直接融为一体，零重型外部调度器依赖。
 
-## 核心内容
-- `SKILL.md`：P0 → P4 交付流程（需求对齐、资产探索、最小闭环、四重门禁 `G1 → CAP → RV → CR`、分离提交与三层证据）。
-- `references/task-brief-template.md`：P0 任务简报模板。
+## 目录
+- `SKILL.md`：Fast Path / 标准 / Bug 路由与 P0 → P4 硬门禁主干。
+- `references/task-brief-template.md`：P0 需求简报与不变量模板。
+- `references/defect-and-coordination.md`：缺陷诊断预算审计 + 多 Agent 写入隔离与交接规范。
 
-## 配套独立 Skill（可选按需调用）
-- 看图盲审与审美尺子：`art-review-skill`
+## 可选搭配
+- 视觉与美术盲审：`art-review-skill`
 - 跨模型代码盲审（`RV`）：任意只读跨模型 CLI 审查器（如 Codex CLI）

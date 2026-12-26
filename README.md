@@ -9,6 +9,17 @@
 - `scripts/compose-matrix.py`：跨平台截图判空、两两像素差异断言与网格拼图（需 Pillow）。
 - `scripts/review-code-codex.sh`：无状态只读跨模型代码盲审（需 Codex CLI；支持 `--include-untracked`、Blocking/Follow-up 分级）。
 
+## 来源说明（如实记录）
+- 流程主干沉淀自一次实际 Watch/iOS/macOS App 开发与视觉交付实践；其中范围澄清、可行性预检、三层验收、Bug 复现预算、多 Agent 写域隔离等通用工程规则源自早期工程协作底座（`1412SamZ/jacobin` `v0.6.0`），移除重型 SQLite 队列/巡检调度器后整合为本仓库。
+- **运行时零外部依赖**：本 Skill 不依赖、也不要求安装原底座仓库。
+
+## 验证状态（诚实分层）
+| 模块 | 当前状态 | 证据 / 说明 |
+| --- | --- | --- |
+| `scripts/compose-matrix.py` | `runtime_verified` | 已用真实 Watch 46mm 四张截图实跑 `880×1140` 拼图与 `mean_diff` 断言，重复图拦截测试通过 |
+| `scripts/review-code-codex.sh` | `artifact_verified` | `bash -n` 与空 diff 拦截通过；待下次真实需求首次直调 Codex CLI 验证 |
+| 整包 Skill（从 P0 到 P4 跑新需求） | `needs_measurement` | 各项方法已在业务实践中逐一验证，但独立打包后尚未在新项目中完整走完一轮 |
+
 ## 快速挂载到任意项目
 **方式 1：全局挂载（推荐）**
 复制到你的全局 Skills 目录（如 `~/.gemini/config/skills/` 或 `~/.codex/skills/`）。

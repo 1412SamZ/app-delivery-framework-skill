@@ -32,7 +32,7 @@ class GateAndPipelineTest(unittest.TestCase):
         data = json.loads(res.stdout)
         self.assertTrue(data["ok"])
         self.assertEqual(data["golden_cases"], 8)
-        self.assertEqual(data["role_cards"], 2)
+        self.assertEqual(data["role_cards"], 3)
 
     def test_check_skills_rejects_deleted_guardrail_and_budget_bloat(self):
         with tempfile.TemporaryDirectory() as td:

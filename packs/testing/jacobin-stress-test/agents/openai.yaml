@@ -1,0 +1,4 @@
+interface:
+  display_name: "Independent Stress & Chaos Testing"
+  short_description: "独立于开发主干执行压测与结果分流，产出分层业务报告与白名单脱敏框架草稿（零自动提单）"
+  default_prompt: "请按 jacobin-stress-test 契约离线校验并分流这份压测 result.json，区分 product/harness/observation/framework，仅以白名单 dry-run 生成框架反馈草稿。"

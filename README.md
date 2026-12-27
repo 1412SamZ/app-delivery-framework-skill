@@ -12,6 +12,7 @@
   - `review-code-codex.sh`：无状态只读跨模型代码盲审（空目录隔离防扫全仓、支持 `--include-untracked` 与阻塞项/后续备注分级）。
   - `review-plan-codex.sh`：空目录隔离、上下文瘦身的 `P0R` 方案盲审（默认 `16KB` 简报上限，按风险 1 轮触发）。
   - `check-p0-brief.py`：`P0/H1` 简报必填项守门与 `P0R`/领域包风险路由（0 Token）。
+  - `check-h2-ready.py`：`H2` 交图前校验 `P1b` 报告存在、末行 `VERDICT: PASS|FAIL` 合法且不早于预览图（0 Token）。
   - `check-review-scope.sh`：`RV` 前 diff 字节预算检查与领域审查包提示（0 Token）。
   - `check-evidence-table.py`：`P4` 三层证据一致性（防 `overall` 虚标）、6 列对照表与基础敏感信息检查（0 Token）。
   - `check_skills.py`：7 个核心 Skill + 2 个扩展包的静态门禁（35KB 体积预算 / 护栏 / 链接 / golden schema）。

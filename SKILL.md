@@ -18,7 +18,7 @@ flowchart TD
     H1 -- "确认" --> P1["[AI/工具] P1a 生成前定规格 + 出草稿\n(美术/UI先按 art-review-skill 定规格 → 候选/精修≤2轮)"]
     P1 --> P1R["[AI 异构只读] P1b 草稿看图盲审\n(art-review-skill · 仅审预览图 · ≤2轮)"]
     P1R -- "FAIL (≤2轮)" --> P1
-    P1R -- "PASS / 非美术跳过" --> H2{"[人] 选定方向/草稿定稿\n(参考锚点默认不带)"}
+    P1R -- "PASS / 无预览图跳过" --> H2{"[人] 选定方向/草稿定稿\n(参考锚点默认不带)"}
     H2 -- "不满意" --> P1
     H2 -- "定稿" --> P2["[AI Worker] P2 最小闭环开发\n(手术刀修改 + 独立确定性 fixture + 构造校验)"]
 
@@ -62,8 +62,8 @@ flowchart TD
 ### P1 · 设计与资产（美术/UI 双段调用 `art-review-skill`）
 - 两条路线选一：① 复用合规开源资产（保留原 License）；② AI 生图/自绘草稿探索（先 1 张试能力 → 再出候选选型 → 最多精修 2 轮）。
 - **参考锚点默认不带**：只有用户本次明确指定参考图才传入。
-- **`P1a` 生成前（定规格）**：涉及像素画、角色或 UI 美术时，动笔/生图前先读 `art-review-skill` 的 `references/art-rubric.md`，将「上层 3 问（身份/手法/作用）+ 下层 4 检 + 像素 §2.1 红线」写成生成规格与负面约束清单。
-- **`P1b` 生成后（草稿盲审，早于 `P2` 写代码）**：出预览图后先调用异构只读看图模型加载 `art-review-skill` 给出评审意见（`review-visual-codex.sh --matrix <候选预览图> --requirements '<P1a 规格>'`，≤2 轮精修）；**过关后再交 `H2` 人工拍板**，非美术需求跳过 `P1b`。*(注：当前脚本仅直连 `Codex CLI`，暂不扩展多看图后端；若当前 `Worker` 与 `Codex` 异构则直接可用。)*
+- **`P1a` 生成前（定规格）**：凡会产出 `H2` 预览图（像素画、角色、图标、UI/HUD 或新子页面），动笔前先读 `art-review-skill` 的 `references/art-rubric.md`，写出规格与负面约束清单（纯 UI 布局/状态草稿明确跳过不适用的像素 §2.1 条款，聚焦分组误读、对比度、拥挤度和安全区）。
+- **`P1b` 生成后（草稿盲审，早于 `H2` 与 `P2`）**：**只要产出了给用户 `H2` 拍板的预览图，一律必跑 `review-visual-codex.sh`**（`--matrix <预览图> --requirements '<P1a 规格>' --out <p1b.txt>`，≤2 轮精修），可用 `scripts/check-h2-ready.py` 校验报告新鲜且末行可解析，并逐条核实建议（「采纳 / 驳回 + 理由」）后再交 `H2`；**不出预览图的小改（文案/标准开关/微调）跳过 `P1b`，统一留到 `P3` `CR` 审真截帧**。*(注：当前脚本仅直连 `Codex CLI`，暂不扩展多看图后端；若当前 `Worker` 与 `Codex` 异构则直接可用。)*
 
 ### P2 · 开发、最小闭环与多 Agent 协作
 - 最简实现优先，手术刀式修改，不动无关代码；默认新增依赖为 `0`（例外须说明原因、影响与回滚方式并获确认）。
@@ -110,6 +110,7 @@ flowchart TD
 - [scripts/review-code-codex.sh](scripts/review-code-codex.sh)：通用跨模型只读代码盲审脚本（含未提交/新增文件支持与阻塞项/后续备注分级）。
 - [scripts/review-plan-codex.sh](scripts/review-plan-codex.sh)：空目录隔离、上下文瘦身的 `P0R` 方案盲审脚本（默认上限 `16KB`，禁扫全仓）。
 - [scripts/check-p0-brief.py](scripts/check-p0-brief.py)：`P0/H1` 简报必填项守门与 `P0R`/领域包风险路由脚本（0 Token）。
+- [scripts/check-h2-ready.py](scripts/check-h2-ready.py)：`H2` 交图前 0 Token 校验（确认 `P1b` 报告存在、末行合法且不早于预览图）。
 - [scripts/check-review-scope.sh](scripts/check-review-scope.sh)：`RV` 前 diff 字节预算检查与领域审查包提示脚本（0 Token）。
 - [scripts/check-evidence-table.py](scripts/check-evidence-table.py)：`P4` 三层证据一致性（防 `overall` 虚标）、6 列对照表与基础敏感信息检查脚本（0 Token）。
 - [pipeline/](pipeline/README.md)：完整自动化流水线（SQLite 队列、`poll-gh`、Draft PR、`worktree` 并行、`retro-check`、多模型 wrappers）。

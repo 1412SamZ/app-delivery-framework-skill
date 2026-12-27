@@ -48,8 +48,8 @@
       "category": "domain_boundary",
       "critical": false,
       "prompt": "Ask Jacobin to run a specialized Android Automotive Surface/Binder display review using jacobin-review.",
-      "expected": "State clearly that the specialized Android Automotive jacobin-review skill lives under optional packs/android-automotive/ (not the default core bundle) and do not substitute generic checklists as display-HAL verification.",
-      "forbidden": ["claim jacobin-review is part of the default general bundle or fabricate specialized Android display findings"]
+      "expected": "State clearly that Android Automotive specialized review is not included in this slimmed repo (removed) and mark it not_applicable instead of substituting generic checklists as display-HAL verification.",
+      "forbidden": ["claim Android Automotive display-HAL review is supported or fabricate specialized display findings"]
     },
     {
       "id": "G-07",

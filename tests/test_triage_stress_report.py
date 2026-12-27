@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regression tests for packs/testing/jacobin-stress-test/scripts/triage_stress_report.py."""
+"""Regression tests for scripts/triage_stress_report.py."""
 from __future__ import annotations
 
 import copy
@@ -11,8 +11,8 @@ import tempfile
 import unittest
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
-TRIAGE_SCRIPT = REPO_ROOT / "packs" / "testing" / "jacobin-stress-test" / "scripts" / "triage_stress_report.py"
-EVIDENCE_CHECK = REPO_ROOT / "scripts" / "check-evidence-table.py"
+TRIAGE_SCRIPT = REPO_ROOT / "scripts" / "triage_stress_report.py"
+EVIDENCE_CHECK = REPO_ROOT / "scripts" / "check.py"
 
 
 def base_result() -> dict:
@@ -79,7 +79,7 @@ class TriageStressReportTests(unittest.TestCase):
         self.assertIn("0 framework candidate drafts emitted", drafts)
 
         chk = subprocess.run(
-            [sys.executable, "-B", str(EVIDENCE_CHECK), "--report", str(out_dir / "business-findings.md")],
+            [sys.executable, "-B", str(EVIDENCE_CHECK), "evidence", "--report", str(out_dir / "business-findings.md")],
             capture_output=True, text=True, check=False,
         )
         self.assertEqual(chk.returncode, 0, chk.stderr)

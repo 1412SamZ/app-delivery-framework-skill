@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-CHECK_SCRIPT = ROOT / "scripts" / "check_skills.py"
+CHECK_SCRIPT = ROOT / "scripts" / "check.py"
 ORCH_SCRIPT = ROOT / "pipeline" / "orchestrator.py"
 
 
@@ -17,8 +17,9 @@ def make_temp_repo(tmp: Path) -> Path:
     subprocess.run(["git", "init", "-b", "main"], cwd=repo, check=True, capture_output=True)
     subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=repo, check=True)
     subprocess.run(["git", "config", "user.name", "Test User"], cwd=repo, check=True)
-    for item in ("skills", "packs", "scripts", "pipeline", "tests"):
+    for item in ("references", "packs", "scripts", "pipeline", "tests"):
         shutil.copytree(ROOT / item, repo / item, ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copy2(ROOT / "SKILL.md", repo / "SKILL.md")
     shutil.copy2(ROOT / "README.md", repo / "README.md")
     subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
     subprocess.run(["git", "commit", "-m", "baseline"], cwd=repo, check=True, capture_output=True)
@@ -33,11 +34,12 @@ class GateAndPipelineTest(unittest.TestCase):
         self.assertTrue(data["ok"])
         self.assertEqual(data["golden_cases"], 8)
         self.assertEqual(data["role_cards"], 3)
+        self.assertLessEqual(data["total_md_bytes"], 15872)
 
     def test_check_skills_rejects_deleted_guardrail_and_budget_bloat(self):
         with tempfile.TemporaryDirectory() as td:
             repo = make_temp_repo(Path(td))
-            acc = repo / "skills" / "jacobin-acceptance" / "SKILL.md"
+            acc = repo / "SKILL.md"
             acc.write_text(acc.read_text(encoding="utf-8").replace("user_verified", "removed"), encoding="utf-8")
             res = subprocess.run([sys.executable, "-B", str(CHECK_SCRIPT), "--root", str(repo)], text=True, capture_output=True)
             self.assertEqual(res.returncode, 1)
@@ -45,7 +47,7 @@ class GateAndPipelineTest(unittest.TestCase):
 
             # Budget check
             res2 = subprocess.run(
-                [sys.executable, "-B", str(CHECK_SCRIPT), "--root", str(repo), "--max-core-md-bytes", "1000"],
+                [sys.executable, "-B", str(CHECK_SCRIPT), "--root", str(repo), "--max-total-md-bytes", "1000"],
                 text=True,
                 capture_output=True,
             )
@@ -108,7 +110,7 @@ class GateAndPipelineTest(unittest.TestCase):
             marker = tmp / "reviewer_called"
             worker = [sys.executable, "-c", (
                 "from pathlib import Path; import os; "
-                "p=Path(os.environ['JACOBIN_WORKTREE'])/'skills/jacobin-acceptance/SKILL.md'; "
+                "p=Path(os.environ['JACOBIN_WORKTREE'])/'SKILL.md'; "
                 "p.write_text(p.read_text(encoding='utf-8').replace('user_verified','deleted'), encoding='utf-8')"
             )]
             reviewers = [{
@@ -789,7 +791,7 @@ class GateAndPipelineTest(unittest.TestCase):
                 "if os.environ['JACOBIN_ROUND'] == '1':\n"
                 "    p.write_text(p.read_text(encoding='utf-8') + '\\nRound1\\n', encoding='utf-8')\n"
                 "else:\n"
-                "    (Path(os.environ['JACOBIN_WORKTREE']) / 'skills/jacobin-acceptance/SKILL.md').write_text('broken', encoding='utf-8')\n",
+                "    (Path(os.environ['JACOBIN_WORKTREE']) / 'SKILL.md').write_text('broken', encoding='utf-8')\n",
                 encoding="utf-8",
             )
             worker.chmod(0o755)

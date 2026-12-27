@@ -6,8 +6,7 @@ Design:
 - AI Worker / Reviewer run only via explicit argv commands with thin role cards.
 - Default order: queued -> worktree -> patching -> gate_g1 -> cross_review
   -> gate_g2 -> draft_pr (local outbox only; never pushes or opens GitHub PRs).
-- Separate from skills/jacobin/scripts/learning.py (which stores postflight
-  task observations and the 3-task upgrade queue).
+- Standalone SQLite queue, worktree isolation, and deterministic gates.
 """
 
 from __future__ import annotations
@@ -651,7 +650,7 @@ def process_task(
     review_feedback = ""
     current_round = int(row["round"])
     reviewer_list = reviewers or []
-    g1_argv = g1_cmd or [sys.executable, "-B", "scripts/check_skills.py"]
+    g1_argv = g1_cmd or [sys.executable, "-B", "scripts/check.py"]
     usage_acc = new_usage_acc()
     total_wall_ms = int(row["wall_ms"] or 0)
     last_gap = str(row["gap"] or "")

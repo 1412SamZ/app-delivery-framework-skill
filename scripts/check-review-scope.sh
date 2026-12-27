@@ -52,10 +52,7 @@ if [[ "$FILE_COUNT" -eq 0 ]]; then
 fi
 
 if printf '%s\n' "$FILES" | grep -qiE '(relay|tls|ssl|socket|protocol|bonjour|mdns|wcsession|watchconnectivity|network|server/main\.swift)'; then
-  echo "ROUTE_SUGGEST PACK=connectivity (attach packs/connectivity/jacobin-connectivity-review/SKILL.md checklist)"
-fi
-if printf '%s\n' "$FILES" | grep -qiE '(automotive|carapp|aaos|vhal)'; then
-  echo "ROUTE_SUGGEST PACK=android-automotive"
+  echo "ROUTE_SUGGEST PACK=connectivity (attach packs/connectivity.md checklist)"
 fi
 
 if [[ "$DIFF_BYTES" -gt "$MAX_BYTES" ]]; then

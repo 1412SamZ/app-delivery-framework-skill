@@ -81,16 +81,25 @@ MODEL_ARGS=()
 EMPTY_CWD="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIFF" "$RAW_OUT" "$EMPTY_CWD"' EXIT
 {
-  cat <<EOF
+  if [[ "$ROUND_NUM" -eq 1 ]]; then
+    cat <<EOF
+You are a strict, independent, read-only Code Reviewer (Round 1 of max 3).
+Do NOT modify files, run commands, or scan/read the repository. Judge the code, constraints, G1 output, and raw observations independently — do NOT anchor on author explanations if unsupported by the diff.
+EOF
+  else
+    cat <<EOF
 You are a strict, independent, read-only Code Reviewer (Round $ROUND_NUM of max 3).
-Do NOT modify files, run commands, or scan/read the repository. Base findings STRICTLY on the change description, G1 output, and git diff below (accept limited repo visibility to control tokens).
+Do NOT modify files, run commands, or scan/read the repository. Focus on verifying closure of previous findings and reviewing the delta introduced since the prior round.
+EOF
+  fi
+  cat <<'EOF'
 
 ## Verdict Contract
-- Your VERY FIRST non-empty line MUST be strictly \`APPROVE\` or \`REQUEST_CHANGES\` (no markdown, no preamble).
+- Your VERY FIRST non-empty line MUST be strictly `APPROVE` or `REQUEST_CHANGES` (no markdown, no preamble).
 - Separate findings clearly into:
-  - **Blocking** (violates requirements/MUST_KEEP, reachable crash/data loss/security flaw) — triggers \`REQUEST_CHANGES\`.
-  - **Follow-up** (hypothetical future expansion, extreme defensive polish, style nit) — do NOT block \`APPROVE\` solely for Follow-up items.
-- List at most 5 items: \`[Blocking|Follow-up] severity | file:line | issue | counterexample | minimal fix\`.
+  - **Blocking** (violates requirements/MUST_KEEP, reachable crash/data loss/security flaw) — triggers `REQUEST_CHANGES`.
+  - **Follow-up** (hypothetical future expansion, extreme defensive polish, style nit) — do NOT block `APPROVE` solely for Follow-up items.
+- List at most 5 items: `[Blocking|Follow-up] severity | file:line | issue | counterexample | minimal fix`.
 EOF
   printf '\n## Change\nTitle: %s\n%s\n' "$TITLE" "$BODY_TEXT"
   if [[ -n "$PREV_TEXT" ]]; then

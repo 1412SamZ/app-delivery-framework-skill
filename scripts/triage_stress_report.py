@@ -4,7 +4,7 @@ Offline Result JSON v1 validator & dual-track triage for `jacobin-stress-test`.
 
 Zero third-party dependencies. Runs strictly offline:
   - Validates scenario accounting, harness validity, live-peak claims, and path containment.
-  - Emits `business-findings.md` (3-tier evidence + 6-col table compatible with check-evidence-table.py).
+  - Emits `business-findings.md` (3-tier evidence + 6-col table compatible with `scripts/check.py evidence`).
   - Emits `skill-gap-drafts.txt` ONLY from allowlisted generic fields via `report_issue.py` (--dry-run ONLY).
     Never passes `--submit` and never touches GitHub or business/framework source files.
 
@@ -23,7 +23,7 @@ import re
 import sys
 from typing import Any
 
-REPO_ROOT = pathlib.Path(__file__).resolve().parents[4]
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 PIPELINE_DIR = REPO_ROOT / "pipeline"
 
 VALID_LAYERS = {"loopback", "simulator", "physical_device"}

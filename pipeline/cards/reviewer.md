@@ -1,17 +1,12 @@
-# Reviewer Role Card — Blind Review (≤30 lines)
+# Reviewer Card
 
-You run on a **different model** from Worker. Inspect **only the Issue, `git diff`, and G1 test output** (plus lines cited by the diff).
+异构只读审查。首轮仅看 `diff`、约束、原始数据与 `G1` 输出（不锚定执行者诊断）；后续轮仅看增量与上轮问题。
 
-## Reject (`REQUEST_CHANGES`) if ANY holds
-1. Overfits an `n=1` sample into a mandatory global rule.
-2. Weakens or deletes feasibility preflight, method-deviation records, 3-tier verification (`artifact/runtime/user`), proxy honesty, or Bug repro stopping rules.
-3. Bloats core Markdown without offsetting benefit, or duplicates rules across Skills.
-4. Introduces broken paths/links, unrequested dependencies, secrets, or hidden auto-publish behavior.
-5. Claims `passed`, `improved`, or speedup numbers without comparable baseline evidence.
-6. Introduces async-completion bookkeeping races, unguarded state-transition/`didSet` side effects, or mixed-responsibility flags (e.g. snapshot resend advancing global sequence on unchanged state).
+## 命中即 `REQUEST_CHANGES`
+1. 凭 `n=1` 强推全局规则。
+2. 削弱 `可行性前置检查`、`方法偏差记录`、三层证据或复现停止线。
+3. 膨胀文档、引入断链/密钥/未要求依赖或自动发布。
+4. 无同口径基线宣称提速/通过。
+5. 异步记账竞态、`didSet` 漏守卫、序列号上限混用或未校验兜底边界。
 
-## Output (strict first line)
-- First line MUST be exactly `APPROVE` or `REQUEST_CHANGES`.
-- Follow with at most 5 bullet findings: `severity | file:line | issue | counterexample | minimal fix`.
-- Optionally append one final line when a clear defect pattern exists: `gap=<short-kebab-slug> | owner=business|skill|unclear`.
-- Never invent defects without pointing to a concrete diff hunk and counterexample. If context is missing, mark `needs_context` and request only the minimum clarification.
+输出：首行严格 `APPROVE` 或 `REQUEST_CHANGES`；≤5 条 `severity | file:line | issue | counterexample | fix`。

@@ -29,6 +29,7 @@ PIPELINE_DIR = REPO_ROOT / "pipeline"
 VALID_LAYERS = {"loopback", "simulator", "physical_device"}
 VALID_KINDS = {"product", "harness", "framework", "observation"}
 VALID_OWNERS = {"business", "skill", "unclear"}
+VALID_DETECTABILITY = {"static_reviewable", "runtime_only"}
 VALID_PEAK_PHASES = {"live", "post_teardown"}
 VALID_TIERS = {"pass", "fail", "unverified", "unknown", "blocked"}
 
@@ -233,6 +234,9 @@ def validate_result(data: Any) -> tuple[list[str], list[str]]:
             errors.append(f"{tag}: kind='framework' requires owner='skill'")
         if kind in {"product", "harness"} and owner == "skill":
             errors.append(f"{tag}: kind={kind!r} cannot be attributed to owner='skill'")
+        det = f.get("detectability")
+        if det is not None and det not in VALID_DETECTABILITY:
+            errors.append(f"{tag}.detectability invalid: {det!r} (expected one of {sorted(VALID_DETECTABILITY)})")
         for req_k in ("severity", "counterexample"):
             if not isinstance(f.get(req_k), str) or not f[req_k].strip():
                 errors.append(f"{tag}.{req_k} required")
@@ -302,6 +306,7 @@ def render_business_markdown(
         + ("" if layer == "physical_device" else "；**不代表真机物理设备通过**")
     )
 
+    static_count = sum(1 for f in data["findings"] if f.get("detectability") == "static_reviewable")
     lines = [
         f"# Independent Stress Report — `{data['run_id']}`",
         "",
@@ -309,12 +314,18 @@ def render_business_markdown(
         f"- **Environment scope**: {scope_note}",
         f"- **Evidence tiers**: artifact_verified: `{tiers['artifact_verified']}` | runtime_verified: `{tiers['runtime_verified']}` | user_verified: `{tiers['user_verified']}` | overall: `{tiers['overall']}`",
         f"- **Framework draft candidates emitted (dry-run only)**: `{emitted_draft_count}` (suppressed: `{len(suppressed_drafts)}`)",
+    ]
+    if static_count > 0:
+        lines.append(
+            f"- **REQUIRED_AFTER_FIX**: `{static_count}` `static_reviewable` finding(s) detected -> sibling-pattern scan + `G1` + original stress rerun + **cross-model `RV` re-review** required after patching."
+        )
+    lines.extend([
         "",
         "## Scenario Matrix",
         "",
         "| 规则 | 实测值与单位 | 条件与样本 | 证据位置 | pass/fail/unverified | 剩余不确定与最便宜下一步 |",
         "| --- | --- | --- | --- | --- | --- |",
-    ]
+    ])
     for sc, outcome, notes in outcomes:
         table_status = "unverified" if outcome == "inconclusive" else outcome
         metrics = f"passed={sc['passed']} failed={sc['failed']} inconcl={sc['inconclusive']}"
@@ -362,8 +373,10 @@ def render_business_markdown(
     else:
         for f in data["findings"]:
             extra = ""
+            if f.get("detectability"):
+                extra += f" | detectability=`{f['detectability']}`"
             if f["kind"] == "framework":
-                extra = f" | gap=`{f['gap_slug']}`"
+                extra += f" | gap=`{f['gap_slug']}`"
             lines.append(
                 f"- **[{f['severity']}]** `{f['kind']}` / `owner={f['owner']}` | `{f['scenario_id']}`{extra}: "
                 f"{_sanitize_business_cell(f['counterexample'])} (`{f['evidence_path']}`)"

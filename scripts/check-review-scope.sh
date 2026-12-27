@@ -4,6 +4,7 @@ set -euo pipefail
 # Deterministic pre-RV context-size gate and domain-pack router (0 AI tokens).
 REPO_DIR="."
 BASE_REF="HEAD"
+DIFF_FILE=""
 INCLUDE_UNTRACKED=0
 MAX_BYTES="${APP_FRAMEWORK_DIFF_MAX_BYTES:-40960}"
 
@@ -11,23 +12,33 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --repo) REPO_DIR="$2"; shift 2 ;;
     --base-ref) BASE_REF="$2"; shift 2 ;;
+    --diff-file) DIFF_FILE="$2"; shift 2 ;;
     --include-untracked) INCLUDE_UNTRACKED=1; shift ;;
     --max-bytes) MAX_BYTES="$2"; shift 2 ;;
-    *) echo "Usage: $0 [--repo <dir>] [--base-ref <ref>] [--include-untracked] [--max-bytes <n>]" >&2; exit 2 ;;
+    *) echo "Usage: $0 [--repo <dir>] [--base-ref <ref>] [--diff-file <path>] [--include-untracked] [--max-bytes <n>]" >&2; exit 2 ;;
   esac
 done
 
-FILES="$(git -C "$REPO_DIR" diff --name-only "$BASE_REF" -- .)"
-DIFF_BYTES="$(git -C "$REPO_DIR" diff "$BASE_REF" -- . | wc -c | tr -d ' ')"
-if [[ "$INCLUDE_UNTRACKED" -eq 1 ]]; then
-  UNTRACKED="$(git -C "$REPO_DIR" ls-files --others --exclude-standard)"
-  if [[ -n "$UNTRACKED" ]]; then
-    FILES="${FILES}"$'\n'"${UNTRACKED}"
-    while IFS= read -r uf; do
-      [[ -n "$uf" && -f "$REPO_DIR/$uf" ]] || continue
-      UB="$(wc -c < "$REPO_DIR/$uf" | tr -d ' ')"
-      DIFF_BYTES=$((DIFF_BYTES + UB))
-    done <<< "$UNTRACKED"
+if [[ -n "$DIFF_FILE" ]]; then
+  if [[ ! -f "$DIFF_FILE" ]]; then
+    echo "SCOPE_CHECK=FAIL reason=diff_file_not_found ($DIFF_FILE)" >&2
+    exit 2
+  fi
+  DIFF_BYTES="$(wc -c < "$DIFF_FILE" | tr -d ' ')"
+  FILES="$(awk '/^\+\+\+ b\//{sub(/^\+\+\+ b\//,""); if ($0 != "/dev/null") print} /^diff --git a\/.* b\//{sub(/^diff --git a\/.* b\//,""); print}' "$DIFF_FILE" || true)"
+else
+  FILES="$(git -C "$REPO_DIR" diff --name-only "$BASE_REF" -- .)"
+  DIFF_BYTES="$(git -C "$REPO_DIR" diff "$BASE_REF" -- . | wc -c | tr -d ' ')"
+  if [[ "$INCLUDE_UNTRACKED" -eq 1 ]]; then
+    UNTRACKED="$(git -C "$REPO_DIR" ls-files --others --exclude-standard)"
+    if [[ -n "$UNTRACKED" ]]; then
+      FILES="${FILES}"$'\n'"${UNTRACKED}"
+      while IFS= read -r uf; do
+        [[ -n "$uf" && -f "$REPO_DIR/$uf" ]] || continue
+        UB="$(wc -c < "$REPO_DIR/$uf" | tr -d ' ')"
+        DIFF_BYTES=$((DIFF_BYTES + UB))
+      done <<< "$UNTRACKED"
+    fi
   fi
 fi
 

@@ -29,6 +29,7 @@ description: 独立于开发主干 P0/P0R/CAP/CR 之外的压测与混沌验证�
   - 判定铁律：`passed + failed == 0` 或 `harness_valid == false` → **`inconclusive`**；`failed > 0` → **`fail`**（即使 999/1000 通过）；仅 `harness_valid && failed == 0 && passed > 0` 才可 **`pass`**。
 - `findings[]` 必填：`scenario_id`、`kind`（`product | harness | framework | observation`）、`owner`（`business | skill | unclear`）、`severity`、`counterexample`、`evidence_path`。
   - **仅当 `kind == "framework"` 且 `owner == "skill"` 时**才可生成框架反馈草稿，并必须同时提供白名单泛化字段：`gap_slug`、`framework_ref`、`generic_gap_summary`、`generic_counterexample`、`transferable_fix`（均不含业务仓库名、路径、IP、邮箱、设备号、凭证、原始日志）。
+- **选填 `detectability`（`product` 强烈建议填写）**：`"static_reviewable"`（读代码即可发现的逻辑/并发/状态守卫缺陷）或 `"runtime_only"`（仅压力/真机/时钟抖动才能暴露的问题）。只要存在 `static_reviewable` 缺陷，分流报告会自动标出修后必走「同类排查 + 异构 `RV` 代码重审 + 交叉验证」。
 
 ## 3. 框架反馈准入与防噪（三条全中才进 `skill` 草稿）
 
@@ -52,3 +53,13 @@ python3 packs/testing/jacobin-stress-test/scripts/triage_stress_report.py \
 - `skill-gap-drafts.txt`：仅基于白名单泛化字段生成并二次脱敏；若检出路径、IP、邮箱、Token 或可选 `--redact-term` 命中，直接**抑制该草稿并保留本地记录**。
 
 退出码（与开发门禁解耦）：`0` = 报告校验与分流成功（**即使包含产品失败**）；`1` = 输入契约非法或隐私校验拦截/处理未完；`2` = CLI 参数错误。
+
+## 5. 压测后修 Bug 强制重审闭环（区分静态缺陷 vs 运行态缺陷）
+
+1. **先判可检出性**：发现 `product` 缺陷先标 `static_reviewable`（如异步回调后再记账、`didSet` 漏 `oldValue !=` 护栏、状态机缺守卫、职责混用）还是 `runtime_only`（如定时器抖动、真实蓝牙/后台预算、内存分布）。
+2. **`static_reviewable` 禁止只打补丁草草收口**：
+   - 修根因前先扫同文件/同模块的**同类代码模式**（防止修 1 处漏 3 处）；
+   - 修复后必须重跑 **`G1` + 原先挂掉的压测用例**；
+   - **强制重新触发一轮独立异构模型代码盲审（`RV`）并交叉验证**（用与写代码不同的只读模型重审修复 `diff`，核实是否消除根因且未引入新竞态）；
+   - 若同类静态缺陷连续多次穿透前期 `RV`，再用 `report_issue.py --dry-run` 记 `skill` 候选去强化 `pipeline/cards/reviewer.md`。
+

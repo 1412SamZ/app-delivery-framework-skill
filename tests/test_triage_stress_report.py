@@ -205,6 +205,20 @@ class TriageStressReportTests(unittest.TestCase):
         bad_ver["schema_version"] = 99
         self.assertEqual(self._run_triage(bad_ver)[0].returncode, 1)
 
+        bad_det = base_result()
+        bad_det["findings"][0]["detectability"] = "maybe"
+        self.assertEqual(self._run_triage(bad_det)[0].returncode, 1)
+
+    def test_static_reviewable_finding_stamps_mandatory_rv_rereview(self):
+        p = base_result()
+        p["findings"][0]["detectability"] = "static_reviewable"
+        proc, out_dir = self._run_triage(p)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        biz = (out_dir / "business-findings.md").read_text(encoding="utf-8")
+        self.assertIn("REQUIRED_AFTER_FIX", biz)
+        self.assertIn("cross-model `RV` re-review", biz)
+        self.assertIn("detectability=`static_reviewable`", biz)
+
 
 if __name__ == "__main__":
     unittest.main()

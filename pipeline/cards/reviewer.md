@@ -8,6 +8,7 @@ You run on a **different model** from Worker. Inspect **only the Issue, `git dif
 3. Bloats core Markdown without offsetting benefit, or duplicates rules across Skills.
 4. Introduces broken paths/links, unrequested dependencies, secrets, or hidden auto-publish behavior.
 5. Claims `passed`, `improved`, or speedup numbers without comparable baseline evidence.
+6. Introduces async-completion bookkeeping races, unguarded state-transition/`didSet` side effects, or mixed-responsibility flags (e.g. snapshot resend advancing global sequence on unchanged state).
 
 ## Output (strict first line)
 - First line MUST be exactly `APPROVE` or `REQUEST_CHANGES`.

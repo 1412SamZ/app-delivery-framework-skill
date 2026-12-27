@@ -11,8 +11,9 @@ description: 自包含的端到端 App / 小工具 / 游戏总开发框架 Skill
 
 ```mermaid
 flowchart TD
-    H0["[人] 提出需求 / 报 Bug"] --> P0["[AI] P0 对齐需求与验收契约\n(目标 / MUST_KEEP / NON_GOALS / 不变量 / 预检)"]
-    P0 --> H1{"[人] 高影响语义确认\n(默认规则 / 发布边界)"}
+    H0["[人] 提出需求 / 报 Bug"] --> P0["[AI] P0 对齐需求与验收契约\n(目标 / 必须保留 / 明确不做 / 不变量 / 预检)"]
+    P0 --> P0R["[AI 异构只读 · 按需] P0R 方案盲审\n(跨端协议/状态机/生命周期/契约风险 → 1轮)"]
+    P0R --> H1{"[人] 高影响语义确认\n(默认规则 / 连接模式 / 发布边界)"}
     H1 -- "有歧义" --> P0
     H1 -- "确认" --> P1["[AI/工具] P1a 生成前定规格 + 出草稿\n(美术/UI先按 art-review-skill 定规格 → 候选/精修≤2轮)"]
     P1 --> P1R["[AI 异构只读] P1b 草稿看图盲审\n(art-review-skill · 仅审预览图 · ≤2轮)"]
@@ -27,11 +28,11 @@ flowchart TD
     G1 -- "PASS" --> CAP["[脚本 · 0 Token] CAP 逐态截图矩阵\n(自动安装 + 闪屏重试 + scripts/compose-matrix.py 判空与像素差异)"]
     CAP -- "FAIL / 空白 / 未变化" --> P2
 
-    CAP -- "PASS" --> RV["[AI 异构只读] RV 跨模型代码盲审\n(scripts/review-code-codex.sh · 仅看要求+diff+G1)"]
-    RV -- "Blocking (打回≤2次)" --> P2
+    CAP -- "PASS" --> RV["[AI 异构只读] RV 跨模型代码盲审\n(scripts/review-code-codex.sh · 核验前置P0/H1确认+diff+G1)"]
+    RV -- "阻塞项 (打回≤2次)" --> P2
     RV -- "第3轮仍未清" --> H3["[人] 仲裁止损 / 记备注"]
 
-    RV -- "APPROVE" --> CR["[AI 异构只读] CR 跨模型看图盲审\n(art-review-skill · 上3问下4检 · 2秒止损)"]
+    RV -- "通过" --> CR["[AI 异构只读] CR 跨模型看图盲审\n(art-review-skill · 上3问下4检 · 2秒止损)"]
     CR -- "FAIL (最多精修2轮)" --> P2
 
     CR -- "PASS" --> P4["[脚本+AI] P4 分离提交与推真机\n(仅 commit 业务仓 · 三层证据对照表)"]
@@ -42,14 +43,18 @@ flowchart TD
 > 图例：`[人]` 只在方向、语义与真机体验拍板；`[脚本]` 负责确定性验证与防作弊（0 Token）；`[AI Worker]` 写代码与改图；`[AI 异构只读]` 只挑刺不改代码。
 
 ## 路由（先选轻重）
-- **Fast Path（单人 / 0→1 / 小而可逆 / 非 Bug / 无密钥或外部发布）**：填一页 [P0 简报](references/task-brief-template.md) → 最多 1 轮（≤3 个阻塞问）→ 直接实现 → 分层验收。**仍不可跳过**：可行性预检、方法偏差记录、三层证据分层。
+- **快速通道（单人 / 0→1 / 小而可逆 / 非 Bug / 无密钥或外部发布）**：填一页 [P0 简报](references/task-brief-template.md) → 最多 1 轮（≤3 个阻塞问）→ 直接实现 → 分层验收。**仍不可跳过**：可行性预检、方法偏差记录、三层证据分层。
 - **标准需求**：`P0 → P1 → P2 → P3 → P4`。
 - **Bug / 回归 / 偶现**：`P0` 定影响范围 → 读 [缺陷与多 Agent 规范](references/defect-and-coordination.md#1-bug--回归--偶现硬规则)（先冻复现预算与停止线，未复现不得称已修）→ 修复 → 直接验证 + 回归 + 新问题护栏。
 
 ## 各阶段关键护栏
 
 ### P0 · 对齐需求与验收契约
-- 使用 [references/task-brief-template.md](references/task-brief-template.md) 写清：`目标原文` / `MUST_KEEP` / `NON_GOALS` / `关键开关与默认规则` / `不变量与反例` / `参考锚点（默认留空）` / `必跑门禁`。
+- 使用 [references/task-brief-template.md](references/task-brief-template.md) 写清：`目标原文` / `必须保留` / `明确不做` / `关键开关与默认规则` / `不变量与反例` / `参考锚点（默认留空）` / `必跑门禁`。
+- **高影响默认值必停 `H1`（禁止先斩后奏）**：凡涉及连接生命周期（单次拉取 vs 持续流式推送）、后台保活窗口、断开时机、权限/发布边界等默认行为，**动工前必须停下经用户确认（`H1`）**，不得在收尾总结里补贴 `P0`。
+- **`P0R` 异构方案盲审（按改动风险触发，1 轮只读，严格瘦身上下文）**：小改/纯 UI/纯文案跳过；涉及**跨端协议、状态机、后台生命周期、数据契约或安全边界**时，调用 **[scripts/review-plan-codex.sh](scripts/review-plan-codex.sh)**（空目录隔离 + `16KB` 简报上限 + `--ephemeral -s read-only`，仅传本需求相关简报，**禁扫全仓**），重点查死锁/写盘/节拍冲突/OS 边界误判；修正后再交 `H1` 拍板。
+- **异构评审上下文瘦身与独立判断红线（`P0R` / `RV` / `CR` 通用）**：优先控 Token，只喂评审直接相关的小切片（精简简报 / 目标 `diff` / `G1` 摘要），**允许盲审模型因未读全仓而少做全局建议，严禁让其每次通读整个仓库**；**不得盲从异构模型建议**——Worker 须逐条核实事实与性价比，明确标「采纳 / 驳回 + 理由」。
+- **问题/修复/评审汇报标题**：每次输出评审结论、修改或修复汇报时，开头先写一条**中等长度的周报式标题**（点明对象 + 动作 + 解决的问题或结果），让团队同事一眼看懂。
 - **可行性前置检查**：涉及平台/硬件/外部服务/许可证时先核查工具链、权限、依赖与许可证（`available / blocked / unknown`）。
 - **方法偏差记录**：偏离用户点名方案时，写清 `指定 → 实际 → 原因 → 是否改变验收`，不得偷换。
 - **事实与假设标清楚**：显式标 `confirmed / proposed / assumed / unknown / not_applicable`；缺基线/分母记 `unknown`（不是 `0`）。
@@ -75,13 +80,13 @@ flowchart TD
      python3 scripts/compose-matrix.py --spec ui-matrix-spec.json
      ```
 3. **`RV` 跨模型只读代码盲审**：
-   - 直接调用自带脚本 **[scripts/review-code-codex.sh](scripts/review-code-codex.sh)**（支持 `--base-ref HEAD --include-untracked` 或 `--diff-file`，区分 `Blocking` 与 `Follow-up`，支持 `--round` / `--prev-findings-file`）：
+   - 直接调用自带脚本 **[scripts/review-code-codex.sh](scripts/review-code-codex.sh)**（支持 `--base-ref HEAD --include-untracked` 或 `--diff-file`，区分 `阻塞项` 与 `后续备注`，支持 `--round` / `--prev-findings-file`）：
      ```bash
      ./scripts/review-code-codex.sh --title "<标题>" --base-ref HEAD --include-untracked --g1-file g1.txt
      ```
    - Worker 改代码，Reviewer 不改代码；**硬上限 3 轮**（最多打回 2 次），止损后把未改备注诚实列出。
 4. **`CR` 跨模型看图盲审（接入 `art-review-skill`）**：
-   - 传截图矩阵 + `MUST_KEEP`，严格校验末行 `VERDICT: PASS|FAIL`；
+   - 传截图矩阵 + `必须保留`，严格校验末行 `VERDICT: PASS|FAIL`；
    - 遵守目标设备 `1:1` 两秒止损线、最多 3 条修改单、同一底稿最多精修 2 轮。
 
 ### P4 · 三层验收、分离提交、可选 PR 自动化与真机收口
@@ -102,6 +107,10 @@ flowchart TD
 - [references/task-brief-template.md](references/task-brief-template.md)：P0 任务简报与不变量模板。
 - [references/defect-and-coordination.md](references/defect-and-coordination.md)：Bug 复现预算/根因审计 + 多 Agent 协作与交接边界。
 - [scripts/compose-matrix.py](scripts/compose-matrix.py)：通用 UI 截图矩阵拼图 + 判空 + 像素差异断言脚本。
-- [scripts/review-code-codex.sh](scripts/review-code-codex.sh)：通用跨模型只读代码盲审脚本（含未提交/新增文件支持与 Blocking/Follow-up 分级）。
+- [scripts/review-code-codex.sh](scripts/review-code-codex.sh)：通用跨模型只读代码盲审脚本（含未提交/新增文件支持与阻塞项/后续备注分级）。
+- [scripts/review-plan-codex.sh](scripts/review-plan-codex.sh)：空目录隔离、上下文瘦身的 `P0R` 方案盲审脚本（默认上限 `16KB`，禁扫全仓）。
+- [scripts/check-p0-brief.py](scripts/check-p0-brief.py)：`P0/H1` 简报必填项守门与 `P0R`/领域包风险路由脚本（0 Token）。
+- [scripts/check-review-scope.sh](scripts/check-review-scope.sh)：`RV` 前 diff 字节预算检查与领域审查包提示脚本（0 Token）。
+- [scripts/check-evidence-table.py](scripts/check-evidence-table.py)：`P4` 三层证据一致性（防 `overall` 虚标）、6 列对照表与基础敏感信息检查脚本（0 Token）。
 - [pipeline/](pipeline/README.md)：完整自动化流水线（SQLite 队列、`poll-gh`、Draft PR、`worktree` 并行、`retro-check`、多模型 wrappers）。
 - `skills/`（7 个核心手册）& `packs/`（`connectivity`、`android-automotive` 扩展包）& `scripts/check_skills.py`（核心 35KB 体积与护栏门禁）。

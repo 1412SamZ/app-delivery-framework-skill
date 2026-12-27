@@ -78,10 +78,12 @@ PREV_TEXT=""
 MODEL_ARGS=()
 [[ -n "$MODEL" ]] && MODEL_ARGS=(-m "$MODEL")
 
+EMPTY_CWD="$(mktemp -d)"
+trap 'rm -rf "$TMP_DIFF" "$RAW_OUT" "$EMPTY_CWD"' EXIT
 {
   cat <<EOF
 You are a strict, independent, read-only Code Reviewer (Round $ROUND_NUM of max 3).
-Do NOT modify files or run commands. Base findings strictly on the change description, G1 output, and git diff below.
+Do NOT modify files, run commands, or scan/read the repository. Base findings STRICTLY on the change description, G1 output, and git diff below (accept limited repo visibility to control tokens).
 
 ## Verdict Contract
 - Your VERY FIRST non-empty line MUST be strictly \`APPROVE\` or \`REQUEST_CHANGES\` (no markdown, no preamble).
@@ -97,7 +99,7 @@ EOF
   printf '\n## G1 Gate Output\n%s\n' "$G1_TEXT"
   printf '\n## Git Diff\n'
   cat "$TMP_DIFF"
-} | codex exec --ephemeral --color never -s read-only ${MODEL_ARGS[@]+"${MODEL_ARGS[@]}"} -o "$RAW_OUT" - >/dev/null 2>&1
+} | codex exec --ephemeral --color never -s read-only -C "$EMPTY_CWD" --skip-git-repo-check ${MODEL_ARGS[@]+"${MODEL_ARGS[@]}"} -o "$RAW_OUT" - >/dev/null 2>&1
 
 if [[ -n "$OUT_FILE" ]]; then
   mkdir -p "$(dirname "$OUT_FILE")"
